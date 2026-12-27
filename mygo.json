@@ -1,0 +1,9 @@
+{
+  "name": "MyMole",
+  "identifier": "com.haigeek.mymole",
+  "version": "0.1.0",
+  "out": "build",
+  "buildCommand": "/bin/bash ./bundle-mole.sh",
+  "ios": { "minimumSystemVersion": "17.0" },
+  "android": { "minSdk": 26 }
+}

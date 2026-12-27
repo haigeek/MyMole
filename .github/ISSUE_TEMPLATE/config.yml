@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 报告安全漏洞（私密）
+    url: https://github.com/haigeek/MyMole/security/advisories/new
+    about: 请勿在公开 Issue 中披露安全漏洞细节

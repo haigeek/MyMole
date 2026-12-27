@@ -1,0 +1,8 @@
+build/
+.mygo/
+dist/
+.DS_Store
+/mymole
+/resources/darwin-arm64/mole-runtime/
+/resources/darwin-amd64/mole-runtime/
+/resources/.bundle-mole.*/
