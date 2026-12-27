@@ -70,7 +70,7 @@
 
 ## 从源码构建
 
-环境要求：macOS、Go **1.27.3+**，以及与目标架构匹配的 Homebrew Mole（本地已验证 `tw93/tap/mole` 1.33.0；CI 会安装并打包当前最新稳定版）。
+环境要求：macOS、Go **1.27.3+**，以及与目标架构匹配的 Homebrew Mole（`brew install mole`，`homebrew/core`，兼容旧版 `tw93/tap/mole`；本地已验证 1.33.0，CI 会安装并打包当前最新稳定版）。
 
 ```sh
 git clone https://github.com/haigeek/MyMole.git

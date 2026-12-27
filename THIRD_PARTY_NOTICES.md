@@ -6,9 +6,9 @@ MyMole uses and/or bundles the following open-source software. We are grateful t
 
 ### Mole (`tw93/Mole`)
 - **Repository**: https://github.com/tw93/Mole
-- **License**: MIT License
+- **License**: Varies by upstream Mole version (`MIT License` in 1.33.x; `GPL-3.0-or-later` in recent `homebrew/core` releases). The exact upstream `LICENSE` file is preserved verbatim under `MyMole.app/Contents/Resources/mole-runtime/LICENSE`.
 - **Copyright**: Copyright (c) 2025 tw93
-- **Usage**: Collected from the official Homebrew stable formula (`tw93/tap/mole`) at build time by `bundle-mole.sh` and bundled under `MyMole.app/Contents/Resources/mole-runtime/`, preserving its original `LICENSE` file.
+- **Usage**: Collected from the official Homebrew stable formula (`brew install mole` from `homebrew/core`, compatible with legacy `tw93/tap/mole`) at build time by `bundle-mole.sh` and bundled under `MyMole.app/Contents/Resources/mole-runtime/`, preserving its original `LICENSE` file.
 
 ## Direct Go Dependencies
 

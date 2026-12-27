@@ -35,7 +35,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Install Mole from Homebrew
-        run: brew install tw93/tap/mole
+        run: brew install mole
 
       - name: Verify tag matches mygo.json version
         if: startsWith(github.ref, 'refs/tags/')

@@ -6,7 +6,7 @@
 
 - **操作系统**：macOS（Apple Silicon `arm64` 或 Intel `amd64`）
 - **Go 版本**：1.27.3 或更高版本
-- **Mole**：与本机架构匹配的 Homebrew 稳定版 `tw93/tap/mole`
+- **Mole**：与本机架构匹配的 Homebrew 稳定版 `brew install mole`（`homebrew/core`，兼容旧版 `tw93/tap/mole`）
 
 ## 快速开始
 
