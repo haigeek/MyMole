@@ -148,13 +148,9 @@ func (a *app) cleanPage(c *ui.Context) {
 	body := func() {
 		kit.SubTabBar("clean-tabs", cleanSubTabs, st.tab)
 
-		if !a.fdaOK {
-			kit.FDABanner(a.fdaDismissed, func() {
-				if !a.offline {
-					_ = platform.OpenFullDiskAccessSettings()
-				}
-			})
-		}
+		ui.Show(func() bool { return !a.fdaOK.Get() }, func() {
+			kit.FDABanner(a.fdaDismissed, func() { a.openFDASettings(c) })
+		})
 
 		ui.DynamicOn(st.tab.Get, func(tab string) {
 			switch tab {

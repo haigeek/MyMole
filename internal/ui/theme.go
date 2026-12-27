@@ -439,6 +439,27 @@ var (
 		s.Padding(10, 14), s.Radius(8),
 		s.Background(ColCardBg), s.BorderWidth(1), s.BorderColor(ColLine),
 	)
+	FDABannerCard = s.Of(
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
+		s.Padding(11, 16), s.Radius(12),
+		s.Background(ColCardBg), s.BorderWidth(1), s.BorderColor(ColLine),
+	)
+	FDABannerCloseBtn = s.Of(
+		s.Radius(8), s.Padding(6, 10),
+		s.FontSize(12), s.TextColor(ColMuted),
+		s.Background(s.Transparent), s.BorderWidth(0),
+		s.Hover(s.Background(ColRowHover), s.TextColor(ColText)),
+		s.Pressed(s.Background(ColSelected)),
+		PressFeedback,
+	)
+	FDABannerActionBtn = s.Of(
+		s.Radius(16), s.Padding(6, 14),
+		s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(ColText),
+		s.Background(ColChipBg), s.BorderWidth(0),
+		s.Hover(s.Background(ColSelected)),
+		s.Pressed(s.Background(ColSelected)),
+		PressFeedback,
+	)
 
 	// 扁平快捷切换项（无默认灰底圆角块）
 	ChipBtn = s.Of(
@@ -909,19 +930,17 @@ func SubTabBar(matchID string, tabs []SubTabItem, active *ui.Signal[string]) {
 	})
 }
 
-// FDABanner 渲染未授予完全磁盘访问权限时的简洁提示条。
+// FDABanner 渲染未授予完全磁盘访问权限时的单行提示条（关闭 / 打开系统设置）。
 func FDABanner(dismissed *ui.Signal[bool], onOpen func()) {
 	ui.Show(func() bool { return !dismissed.Get() }, func() {
-		ui.Row().Style(WarnBannerCard).Children(func() {
-			ui.Icon(IcoLock).Style(s.Width(16), s.Height(16), s.TextColor(ColWarn))
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text("建议授予“完全磁盘访问权限”").Style(s.FontSize(13), s.FontWeight(s.Medium), s.TextColor(ColText))
-				ui.Text("未授权时，Safari、邮件、废纸篓与部分系统目录可能无法完整扫描。").Style(SmallTxt)
-			})
-			SmallIconButton(IcoExternal, "前往设置").OnClick(onOpen)
-			ui.Button("忽略").Style(SubtleBtnStyle).OnClick(func() {
+		ui.Row().Style(FDABannerCard).Children(func() {
+			ui.Text("开启磁盘访问权限，让 Mole 清理得更彻底，释放更多空间。").Style(
+				s.FontSize(12.5), s.TextColor(ColText), s.Grow(1), s.MinWidth(0),
+			)
+			ui.Button("关闭").Style(FDABannerCloseBtn).OnClick(func() {
 				dismissed.Set(true)
 			})
+			ui.Button("打开系统设置").Style(FDABannerActionBtn).OnClick(onOpen)
 		})
 	})
 }

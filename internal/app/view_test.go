@@ -843,6 +843,44 @@ func TestOverviewHealthFactorsAndAnalyzeColdBadge(t *testing.T) {
 	}
 }
 
+func TestFDAPermissionBanner(t *testing.T) {
+	a := newTestApp()
+	a.fdaOK.Set(false)
+	a.page.Set("overview")
+	tt := ui.NewTester(a.view, 1120, 760)
+
+	msg := "开启磁盘访问权限，让 Mole 清理得更彻底，释放更多空间。"
+	if !tt.HasText(msg) || !tt.HasText("打开系统设置") {
+		t.Fatalf("overview FDA banner missing, texts: %v", tt.Texts())
+	}
+	if err := tt.Click("打开系统设置"); err != nil {
+		t.Fatalf("click open settings: %v", err)
+	}
+
+	// 获得权限后提示条自动隐藏；再次未授权且点击关闭后跨页面保持关闭。
+	a.fdaOK.Set(true)
+	tt.Frame()
+	if tt.HasText(msg) {
+		t.Errorf("banner should hide after FDA granted, texts: %v", tt.Texts())
+	}
+	a.fdaOK.Set(false)
+	tt.Frame()
+	if err := tt.Click("关闭"); err != nil {
+		t.Fatalf("click close banner: %v", err)
+	}
+	if tt.HasText(msg) {
+		t.Errorf("banner should hide after dismiss, texts: %v", tt.Texts())
+	}
+	a.page.Set("clean")
+	tt.Frame()
+	if tt.HasText(msg) {
+		t.Errorf("dismissed banner should stay hidden on clean page, texts: %v", tt.Texts())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("signals read once outside bindings: %v", u)
+	}
+}
+
 func containsSub(s, sub string) bool {
 	return len(sub) == 0 || len(s) >= len(sub) && indexOf(s, sub) >= 0
 }

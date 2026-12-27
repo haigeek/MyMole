@@ -97,6 +97,9 @@ func (a *app) overviewPage(c *ui.Context) {
 	a.ensureStatus(c, false)
 	detailsOpen := ui.NewSignal(true)
 	kit.PageShell(kit.IcoGrid, "概览", "系统健康状态", nil, func() {
+		ui.Show(func() bool { return !a.fdaOK.Get() }, func() {
+			kit.FDABanner(a.fdaDismissed, func() { a.openFDASettings(c) })
+		})
 		if a.mole.Path == "" {
 			moleMissingCard()
 			return

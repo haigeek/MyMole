@@ -131,7 +131,7 @@ type app struct {
 	appearance *ui.Signal[mygo.ThemeSource]
 	mole       *mole.Mole
 
-	fdaOK        bool
+	fdaOK        *ui.Signal[bool]
 	fdaDismissed *ui.Signal[bool]
 
 	keepAwakeOn      *ui.Signal[bool]
@@ -181,7 +181,7 @@ func newApp(offline bool) *app {
 		page:             ui.NewSignal("overview"),
 		themeID:          ui.NewSignal(themeID),
 		appearance:       ui.NewSignal(appearance),
-		fdaOK:            fdaOK,
+		fdaOK:            ui.NewSignal(fdaOK),
 		fdaDismissed:     ui.NewSignal(false),
 		keepAwakeOn:      ui.NewSignal(false),
 		awakeDescription: ui.NewSignal("临时阻止显示器与系统自动休眠"),
@@ -276,6 +276,16 @@ func newApp(offline bool) *app {
 func (a *app) goPage(id string) {
 	a.logsOpen.Set(false)
 	a.page.Set(id)
+}
+
+// openFDASettings 打开系统设置的“完全磁盘访问权限”面板，失败时提示手动路径。
+func (a *app) openFDASettings(c *ui.Context) {
+	if a.offline {
+		return
+	}
+	if err := platform.OpenFullDiskAccessSettings(); err != nil {
+		c.Toast("无法打开系统设置，请手动前往「隐私与安全性 → 完全磁盘访问权限」")
+	}
 }
 
 // ask 打开确认对话框。
@@ -529,6 +539,10 @@ func Run(iconPNG []byte) {
 		if err := a.installTray(); err != nil {
 			log.Printf("未能创建菜单栏工具，保留正常关闭行为：%v", err)
 		}
+		// 从系统设置切回窗口时重新探测权限，已授权则自动收起提示条。
+		a.mainWindow.OnFocus(func() {
+			a.fdaOK.Set(platform.HasFullDiskAccess())
+		})
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
