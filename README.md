@@ -70,7 +70,7 @@
 
 ## 从源码构建
 
-环境要求：macOS、Go **1.27.3+**，以及与目标架构匹配的 Homebrew Mole（`brew install mole`，`homebrew/core`，兼容旧版 `tw93/tap/mole`；本地已验证 1.33.0，CI 会安装并打包当前最新稳定版）。
+环境要求：macOS、Go **1.27.3+**，以及与目标架构匹配的 Mole（优先使用 Homebrew 稳定版 `brew install mole`（`homebrew/core`，兼容旧版 `tw93/tap/mole`）；未安装 Homebrew Mole 时自动回退官方 install.sh 手动安装目录 `~/.config/mole`；本地已验证 1.33.0，CI 会安装并打包当前最新稳定版）。
 
 ```sh
 git clone https://github.com/haigeek/MyMole.git
@@ -90,7 +90,7 @@ go tool mygo build        # 打包 MyMole.app 与 DMG 到 build/
 .
 ├── main.go                 # 入口（嵌入应用图标并启动 app.Run）
 ├── mygo.json               # MyGo 应用与打包配置
-├── bundle-mole.sh          # 从 Homebrew 稳定版收集并打包内置 Mole
+├── bundle-mole.sh          # 从 Homebrew 稳定版或手动安装目录收集并打包内置 Mole
 ├── resources/              # 应用图标与构建期生成的 mole-runtime（已 gitignore）
 ├── docs/screenshots/       # README 实机截图
 └── internal/

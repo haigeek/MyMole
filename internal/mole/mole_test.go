@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -196,10 +197,72 @@ echo '{"host":"bundled-test"}'
 }
 
 func TestStripMainCall(t *testing.T) {
-	src := "#!/bin/bash\necho hi\nmain \"$@\"\n"
-	got := StripMainCall(src)
-	if got != "#!/bin/bash\necho hi\n" {
-		t.Errorf("StripMainCall = %q", got)
+	cases := map[string]string{
+		"bare":     "#!/bin/bash\necho hi\nmain \"$@\"\n",
+		"guarded":  "#!/bin/bash\nif [[ \"${BASH_SOURCE[0]}\" == \"$0\" ]]; then\n    main \"$@\"\nfi\n",
+		"oneline":  "#!/bin/bash\n[[ \"${BASH_SOURCE[0]}\" != \"$0\" ]] || main \"$@\"\n",
+		"comments": "#!/bin/bash\n# main \"$@\" sentinel\necho hi\nmain \"$@\"\n",
+	}
+	for name, src := range cases {
+		got := StripMainCall(src)
+		if strings.Contains(got, "main \"$@\"") && name != "comments" {
+			t.Errorf("%s: main sentinel not stripped: %q", name, got)
+		}
+		// 必须能通过 bash -n 语法检查，且不会执行主流程
+		cmd := exec.Command("/bin/bash", "-n")
+		cmd.Stdin = strings.NewReader(got)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("%s: bash -n failed: %v, out=%s, script=%q", name, err, out, got)
+		}
+		scriptPath := filepath.Join(t.TempDir(), name+".sh")
+		if err := os.WriteFile(scriptPath, []byte(got), 0o600); err != nil {
+			t.Fatalf("%s: write temp script failed: %v", name, err)
+		}
+		run := exec.Command("/bin/bash", "-c", `set -e; source "$1"; echo SOURCED_OK`, "_", scriptPath)
+		out, err := run.CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "SOURCED_OK") {
+			t.Errorf("%s: source failed: %v, out=%s", name, err, out)
+		}
+	}
+}
+
+func TestEnsureHarnessRebuildsLegacyCache(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("HOME", dir)
+	libexec := filepath.Join(dir, "libexec")
+	if err := os.MkdirAll(filepath.Join(libexec, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(libexec, "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cleanSrc := "#!/bin/bash\nif [[ \"${BASH_SOURCE[0]}\" == \"$0\" ]]; then\n    main \"$@\"\nfi\n"
+	for _, name := range []string{"clean.sh", "uninstall.sh"} {
+		if err := os.WriteFile(filepath.Join(libexec, "bin", name), []byte(cleanSrc), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := &Mole{Libexec: libexec, Version: "9.9.9"}
+	if err := m.prepareHarness(); err != nil {
+		t.Fatal(err)
+	}
+	// 模拟旧版本残留的损坏缓存与旧 marker
+	marker := filepath.Join(m.Harness, ".source")
+	if err := os.WriteFile(marker, []byte(libexec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	broken := "if true; then\nfi\n"
+	if err := os.WriteFile(filepath.Join(m.Harness, "bin", "clean.sh"), []byte(broken), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m.Harness = ""
+	if err := m.EnsureHarness(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(m.Harness, "bin", "clean.sh"))
+	if err != nil || strings.Contains(string(got), "main \"$@\"") {
+		t.Fatalf("legacy cache not rebuilt: %q err=%v", got, err)
 	}
 }
 
@@ -381,6 +444,27 @@ func TestParseCleanPathLineAndReport(t *testing.T) {
 	}
 	if !strings.HasSuffix(paths[1].Path, filepath.Join("Library", "Logs", "app.log")) {
 		t.Errorf("paths[1].Path = %q", paths[1].Path)
+	}
+}
+
+func TestParseCleanReportLedgerAndCircleIcon(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	raw := strings.Join([]string{
+		"@@MYMOLE_PATH@@|appcache|" + filepath.Join(home, "/Library/Caches/Demo") + "  # 2048KB, 5 items",
+		"○ Demo cache · 5 items, 2.0MB dry",
+		"@@MYMOLE_SECTION@@|appcache|2048|5",
+		"@@MYMOLE_TOTAL@@|2048|5",
+	}, "\n")
+	rep := ParseCleanReport(raw, time.Now())
+	if rep == nil || len(rep.Categories) != 1 {
+		t.Fatalf("unexpected report: %+v", rep)
+	}
+	cat := rep.Categories[0]
+	if len(cat.Items) != 1 || cat.Items[0].Label != "Demo cache" || cat.Items[0].Detail != "5 items" || cat.Items[0].SizeKB != 2048 {
+		t.Errorf("items = %+v", cat.Items)
+	}
+	if len(cat.Paths) != 1 || cat.Paths[0].SizeKB != 2048 || cat.Paths[0].ItemCount != 5 {
+		t.Errorf("paths = %+v", cat.Paths)
 	}
 }
 

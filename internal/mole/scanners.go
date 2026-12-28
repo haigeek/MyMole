@@ -672,6 +672,8 @@ func ShortenHomePath(p string) string {
 	if err != nil || home == "" {
 		return p
 	}
+	// HOME 环境变量可能带末尾斜杠（如 /Users/foo/），统一清理避免拼出双斜杠
+	home = filepath.Clean(home)
 	if p == home {
 		return "~"
 	}

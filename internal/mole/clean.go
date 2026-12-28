@@ -172,6 +172,10 @@ func (m *Mole) CleanScriptWithExcludes(ids []string, dry, includeSystem bool, ex
 	b.WriteString("total_items=0; files_cleaned=0; total_size_cleaned=0\n")
 	b.WriteString(`__mymole_section() {
   local id="$1"; local title="$2"; shift 2
+  local __ledger_off=0
+  if [ -n "${CLEAN_PREVIEW_LEDGER_FILE:-}" ] && [ -f "$CLEAN_PREVIEW_LEDGER_FILE" ]; then
+    __ledger_off=$(wc -c < "$CLEAN_PREVIEW_LEDGER_FILE" | tr -d ' ')
+  fi
   if [ "$DRY_RUN" = true ] && [ -n "${EXPORT_LIST_FILE:-}" ]; then : > "$EXPORT_LIST_FILE"; fi
   start_section "$title"
   local before_kb=$total_size_cleaned before_files=$files_cleaned
@@ -180,7 +184,20 @@ func (m *Mole) CleanScriptWithExcludes(ids []string, dry, includeSystem bool, ex
     if declare -F "$fn" >/dev/null 2>&1; then "$fn"; fi
   done
   end_section
-  if [ "$DRY_RUN" = true ] && [ -s "${EXPORT_LIST_FILE:-}" ]; then
+  if [ "$DRY_RUN" = true ] && [ -n "${CLEAN_PREVIEW_LEDGER_FILE:-}" ] && [ -s "$CLEAN_PREVIEW_LEDGER_FILE" ]; then
+    # 新版 mole dry-run 将路径写入 NUL 分隔的 ledger（6 字段一组），读取本分类新增的增量部分
+    tail -c +"$(( __ledger_off + 1 ))" "$CLEAN_PREVIEW_LEDGER_FILE" 2>/dev/null | {
+      __id=''; __kb=0; __cnt=1; __known=''; __sec=''; __p=''
+      while IFS= read -r -d '' __id &&
+            IFS= read -r -d '' __kb &&
+            IFS= read -r -d '' __cnt &&
+            IFS= read -r -d '' __known &&
+            IFS= read -r -d '' __sec &&
+            IFS= read -r -d '' __p; do
+        printf '@@MYMOLE_PATH@@|%s|%s  # %sKB, %s items\n' "$id" "$__p" "${__kb:-0}" "${__cnt:-1}"
+      done
+    }
+  elif [ "$DRY_RUN" = true ] && [ -s "${EXPORT_LIST_FILE:-}" ]; then
     while IFS= read -r __p; do
       case "$__p" in ""|"=== "*) continue ;; esac
       printf '@@MYMOLE_PATH@@|%s|%s\n' "$id" "$__p"
@@ -329,13 +346,18 @@ func (m *Mole) cleanRunMode(ctx context.Context, ids []string, elevated bool, ex
 	return res, nil
 }
 
-// ParseCleanItemLine 解析摘要中的一行明细（以 → 开头）。
+// ParseCleanItemLine 解析摘要中的一行明细（前缀为 →，或新版 mole 的 ICON_DRY_RUN ○）。
 func ParseCleanItemLine(line string) (CleanItem, bool) {
 	line = strings.TrimSpace(line)
-	if !strings.HasPrefix(line, "→") {
+	rest := ""
+	switch {
+	case strings.HasPrefix(line, "→"):
+		rest = strings.TrimSpace(strings.TrimPrefix(line, "→"))
+	case strings.HasPrefix(line, "○"):
+		rest = strings.TrimSpace(strings.TrimPrefix(line, "○"))
+	default:
 		return CleanItem{}, false
 	}
-	rest := strings.TrimSpace(strings.TrimPrefix(line, "→"))
 	if rest == "" {
 		return CleanItem{}, false
 	}
@@ -359,7 +381,7 @@ func ParseCleanItemLine(line string) (CleanItem, bool) {
 	// 提取 “223 items” / “1 dirs” 之类的数量说明
 	reCount := regexp.MustCompile(`^(.*?)[\s,]*(\d+\s+(?:items?|dirs?))$`)
 	if mm := reCount.FindStringSubmatch(strings.TrimSpace(label)); mm != nil {
-		label = strings.TrimSpace(mm[1])
+		label = strings.TrimSpace(strings.TrimRight(strings.TrimSpace(mm[1]), "·"))
 		it.Detail = mm[2]
 	}
 	// "npm cache · would clean" 之类拆成 label 与 detail
@@ -409,7 +431,7 @@ func ParseCleanPathLine(raw string) (CleanPathEntry, bool) {
 	if pathPart == "" {
 		return CleanPathEntry{}, false
 	}
-	absPath := ExpandHomePath(pathPart)
+	absPath := filepath.Clean(ExpandHomePath(pathPart))
 	entry := CleanPathEntry{Path: absPath}
 	if metaPart != "" {
 		for _, tok := range strings.Split(metaPart, ",") {
