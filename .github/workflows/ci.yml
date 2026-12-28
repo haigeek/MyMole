@@ -16,7 +16,8 @@ concurrency:
 jobs:
   check:
     name: Vet, Test & Build
-    runs-on: macos-15
+    # 使用 Intel runner 避开公共仓库 macOS arm64 runner 资源池排队超时。
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout
